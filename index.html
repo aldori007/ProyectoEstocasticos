@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo interactiva — Procesos estocásticos</title>
+  <style>
+    :root{color-scheme:light;--ink:#172435;--muted:#64748b;--line:#dbe3ec;--paper:#f3f6fa;--blue:#257de0;--orange:#f47230;--green:#00a884;--red:#e45050}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{max-width:1080px;margin:0 auto;padding:32px 20px 48px}.eyebrow{text-transform:uppercase;letter-spacing:.12em;color:var(--blue);font-size:.75rem;font-weight:800}
+    h1{font-size:clamp(1.8rem,4vw,2.7rem);line-height:1.1;margin:.4rem 0}.subtitle{color:var(--muted);max-width:720px;margin:.5rem 0 24px}
+    .tabs{display:flex;gap:8px;border-bottom:1px solid var(--line);margin-bottom:20px}.tab{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:750;padding:12px 16px;cursor:pointer;border-bottom:3px solid transparent}.tab[aria-selected="true"]{color:var(--blue);border-color:var(--blue)}
+    .panel{display:none}.panel.active{display:block}.layout{display:grid;grid-template-columns:310px 1fr;gap:16px;align-items:start}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 4px 20px #17243508}.controls h2,.results h2{font-size:1.1rem;margin:0 0 12px}.control{margin:17px 0}.control label{display:flex;justify-content:space-between;gap:12px;font-weight:650;font-size:.92rem}.control output{font-variant-numeric:tabular-nums;color:var(--blue);font-weight:800}input[type=range]{width:100%;accent-color:var(--blue);margin:10px 0 0}.hint,.note{font-size:.83rem;color:var(--muted)}.hint{margin:0}.note{border-left:3px solid var(--orange);padding:9px 12px;background:#fff8f2;border-radius:0 8px 8px 0;margin-top:18px}
+    .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.metric{border:1px solid var(--line);border-radius:11px;padding:13px}.metric span{display:block;color:var(--muted);font-size:.8rem}.metric strong{font-size:1.5rem;font-variant-numeric:tabular-nums}.bar{height:20px;background:#edf1f6;display:flex;border-radius:20px;overflow:hidden;margin:18px 0 8px}.seg{height:100%;transition:width .18s ease}.buy{background:var(--orange)}.abandon{background:var(--blue)}.incomplete{background:#9299a3}.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:.83rem}.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}.formula{font-family:ui-monospace,SFMono-Regular,monospace;background:#f4f7fb;padding:10px 12px;border-radius:8px;font-size:.87rem;overflow-wrap:anywhere}.chart{width:100%;height:190px;display:block;margin-top:8px}.chart text{font:11px system-ui,sans-serif;fill:var(--muted)}.chart .gridline{stroke:#e6ebf1;stroke-width:1}.chart .line-a{fill:none;stroke:var(--blue);stroke-width:3}.chart .line-b{fill:none;stroke:var(--green);stroke-width:3;stroke-dasharray:7 5}.chart .dot{stroke:white;stroke-width:2}
+    .select-control select{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:10px;background:white;color:var(--ink);font:inherit}.small{font-size:.78rem;color:var(--muted)}footer{margin-top:18px;color:var(--muted);font-size:.8rem}
+    @media(max-width:760px){main{padding:22px 14px}.layout{grid-template-columns:1fr}.metrics{grid-template-columns:1fr}.metric{display:flex;justify-content:space-between;align-items:center}.metric strong{font-size:1.25rem}.tab{padding:10px 8px;font-size:.9rem}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Proyecto Integrador · Procesos Estocásticos · USFQ</div>
+  <h1>Dos decisiones, dos modelos</h1>
+  <p class="subtitle">Explora cómo cambian las probabilidades al modificar los parámetros. La página calcula los resultados en el navegador y funciona sin conexión a internet.</p>
+  <div class="tabs" role="tablist" aria-label="Modelos">
+    <button class="tab" role="tab" aria-selected="true" aria-controls="walk" id="tab-walk">Caminata aleatoria</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="markov" id="tab-markov">Cadena de Markov</button>
+  </div>
+
+  <section class="panel active" id="walk" role="tabpanel" aria-labelledby="tab-walk">
+    <div class="layout">
+      <div class="card controls">
+        <h2>Parámetros de la sesión</h2>
+        <div class="select-control control"><label for="walkScenario">Escenario de referencia</label><select id="walkScenario"><option value="base">E1 · Base</option><option value="pressure">E2 · Urgencia + anclaje</option><option value="nudge">E3 · Nudge</option></select></div>
+        <div class="control"><label for="walkT">Horizonte T <output id="walkTOut"></output></label><input id="walkT" type="range" min="30" max="180" step="15" value="60"><p class="hint">Pasos de 3 segundos por micro-interacción.</p></div>
+        <div class="control"><label for="walkP">Probabilidad de impulso p <output id="walkPOut"></output></label><input id="walkP" type="range" min="0.34" max="0.52" step="0.01" value="0.43"></div>
+        <div class="control"><label for="walkB">Barrera de compra +B <output id="walkBOut"></output></label><input id="walkB" type="range" min="8" max="16" step="1" value="10"></div>
+        <div class="control"><label for="walkX0">Anclaje inicial X₀ <output id="walkXOut"></output></label><input id="walkX0" type="range" min="-3" max="5" step="1" value="0"></div>
+        <div class="note">Al cambiar de escenario se cargan sus parámetros base. Después puedes mover los controles para explorar variantes.</div>
+      </div>
+      <div class="card results">
+        <h2>Desenlace exacto en horizonte finito</h2>
+        <div class="metrics">
+          <div class="metric"><span>Compra</span><strong id="walkBuy">—</strong></div>
+          <div class="metric"><span>Abandono activo</span><strong id="walkAbandon">—</strong></div>
+          <div class="metric"><span>Inconclusa</span><strong id="walkInc">—</strong></div>
+        </div>
+        <div class="bar" aria-label="Probabilidades de desenlace"><div class="seg buy" id="walkBuyBar"></div><div class="seg abandon" id="walkAbandonBar"></div><div class="seg incomplete" id="walkIncBar"></div></div>
+        <div class="legend"><span><i class="buy"></i>Compra en +B</span><span><i class="abandon"></i>Abandono en −A</span><span><i class="incomplete"></i>Sin decisión al llegar a T</span></div>
+        <p class="formula" id="walkParams"></p>
+        <h2 style="margin-top:22px">Compra acumulada al extender la sesión</h2>
+        <svg class="chart" id="walkChart" viewBox="0 0 640 190" role="img" aria-label="Probabilidad de compra según la duración de sesión"></svg>
+        <p class="small">Cálculo exacto por propagación de la distribución de estados interiores; no es una simulación Monte Carlo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="markov" role="tabpanel" aria-labelledby="tab-markov">
+    <div class="layout">
+      <div class="card controls">
+        <h2>Escenario bancario</h2>
+        <div class="select-control control"><label for="product">Escenario de adopción</label><select id="product"><option value="trad">Cuenta tradicional</option><option value="prog">Ahorro programado</option><option value="mix">Mezcla parcial</option></select></div>
+        <div class="control"><label for="adoption">Adopción del programado λ <output id="adoptionOut"></output></label><input id="adoption" type="range" min="0" max="1" step="0.01" value="0"><p class="hint">λ = 0: tradicional · λ = 1: programado</p></div>
+        <div class="control"><label for="stress">Aumento mensual de choques δ <output id="stressOut"></output></label><input id="stress" type="range" min="0" max="0.08" step="0.01" value="0"></div>
+        <div class="note">La adopción interpola las matrices tradicional y programada. El estrés incrementa transiciones a E4 compensándolas en la permanencia.</div>
+      </div>
+      <div class="card results">
+        <h2>Cuenta individual · inicia en E2</h2>
+        <div class="metrics" style="grid-template-columns:repeat(2,1fr)">
+          <div class="metric"><span>Probabilidad de llegar a DPF</span><strong id="markovDpf">—</strong></div>
+          <div class="metric"><span>Meses esperados hasta absorción</span><strong id="markovTime">—</strong></div>
+        </div>
+        <div class="bar" aria-label="Probabilidad de llegar a DPF frente a cierre"><div class="seg buy" id="markovDpfBar"></div><div class="seg abandon" id="markovCloseBar"></div></div>
+        <div class="legend"><span><i class="buy"></i>DPF</span><span><i class="abandon"></i>Cierre</span></div>
+        <h2 style="margin-top:24px">Cartera · composición estacionaria</h2>
+        <div class="metrics" style="grid-template-columns:repeat(2,1fr)">
+          <div class="metric"><span>Fondeo estable (E1 + DPF)</span><strong id="markovStable">—</strong></div>
+          <div class="metric"><span>Dormancia + vacancia (E3 + cierre)</span><strong id="markovIdle">—</strong></div>
+        </div>
+        <div id="portfolioBars" style="display:grid;gap:9px;margin-top:18px"></div>
+        <p class="formula" id="markovParams"></p>
+        <p class="small">El régimen de cartera representa plazas que se reponen; la distribución estacionaria no describe una misma cuenta individual.</p>
+      </div>
+    </div>
+  </section>
+  <footer>Demo didáctica para la exposición. Parámetros y matrices basados en los archivos de configuración y calibración del proyecto.</footer>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const pct = x => `${(100*x).toFixed(1)} %`;
+  const scenarios = {
+    base:{p:.43,q:.37,r:.20,A:10,B:10,x:0},
+    pressure:{p:.46,q:.34,r:.20,A:10,B:10,x:3},
+    nudge:{p:.40,q:.38,r:.22,A:10,B:12,x:0}
+  };
+  let current = {...scenarios.base};
+  function walkAt(T,p,q,r,A,B,x0){
+    const states=[]; for(let x=-A+1;x<B;x++) states.push(x);
+    let v=Array(states.length).fill(0); v[x0+A-1]=1;
+    let up=0,down=0;
+    for(let t=1;t<=T;t++){
+      up += v[v.length-1]*p; down += v[0]*q;
+      const next=Array(v.length).fill(0);
+      for(let i=0;i<v.length;i++){
+        next[i]+=v[i]*r;
+        if(i+1<v.length) next[i+1]+=v[i]*p;
+        if(i>0) next[i-1]+=v[i]*q;
+      }
+      v=next;
+    }
+    return {up,down,inc:v.reduce((a,b)=>a+b,0)};
+  }
+  function drawWalkChart(){
+    const svg=$('walkChart'), W=640,H=190,L=45,R=12,T=12,B=30, maxT=180;
+    const pts=[]; for(let t=0;t<=maxT;t+=3) pts.push([t,walkAt(t,current.p,current.q,current.r,current.A,current.B,current.x).up]);
+    const x=t=>L+(W-L-R)*t/maxT, y=v=>H-B-(H-T-B)*v;
+    let s=''; [0,.25,.5,.75,1].forEach(v=>{s+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`});
+    [0,30,60,90,120,150,180].forEach(t=>s+=`<text x="${x(t)}" y="${H-8}" text-anchor="middle">${t}</text>`);
+    s+=`<line class="gridline" x1="${x(0)}" x2="${x(maxT)}" y1="${H-B}" y2="${H-B}"/>`;
+    s+=`<polyline class="line-a" points="${pts.map(([a,b])=>`${x(a)},${y(b)}`).join(' ')}"/>`;
+    const here=walkAt(Number($('walkT').value),current.p,current.q,current.r,current.A,current.B,current.x).up;
+    s+=`<line x1="${x(Number($('walkT').value))}" x2="${x(Number($('walkT').value))}" y1="${T}" y2="${H-B}" stroke="#f47230" stroke-dasharray="4 4"/><circle class="dot" cx="${x(Number($('walkT').value))}" cy="${y(here)}" r="5" fill="#f47230"/>`;
+    s+=`<text x="${W/2}" y="${H-1}" text-anchor="middle">Horizonte T (pasos)</text>`;
+    svg.innerHTML=s;
+  }
+  function updateWalk(){
+    const T=+$('walkT').value, p=+$('walkP').value, B=+$('walkB').value, x0=+$('walkX0').value;
+    current={...current,p,q:1-current.r-p,B,x:x0};
+    $('walkTOut').textContent=`${T} pasos (${(T*3/60).toFixed(1)} min)`;$('walkPOut').textContent=p.toFixed(2);$('walkBOut').textContent=`+${B}`;$('walkXOut').textContent=x0>0?`+${x0}`:String(x0);
+    const out=walkAt(T,current.p,current.q,current.r,current.A,current.B,current.x);
+    $('walkBuy').textContent=pct(out.up);$('walkAbandon').textContent=pct(out.down);$('walkInc').textContent=pct(out.inc);
+    $('walkBuyBar').style.width=`${100*out.up}%`;$('walkAbandonBar').style.width=`${100*out.down}%`;$('walkIncBar').style.width=`${100*out.inc}%`;
+    $('walkParams').textContent=`p = ${p.toFixed(2)}, q = ${current.q.toFixed(2)}, r = ${current.r.toFixed(2)} · μ = ${(p-current.q).toFixed(2)} · X₀ = ${x0} · A = ${current.A}, B = ${B}`;
+    drawWalkChart();
+  }
+  $('walkScenario').addEventListener('change',e=>{
+    current={...scenarios[e.target.value]}; $('walkP').value=current.p; $('walkB').value=current.B; $('walkX0').value=current.x; updateWalk();
+  });
+  ['walkT','walkP','walkB','walkX0'].forEach(id=>$(id).addEventListener('input',updateWalk));
+
+  const absTrad=[
+    [.620,.205,.040,.085,.045,.005],[.080,.650,.120,.120,.012,.018],[.025,.130,.710,.060,.002,.073],[.060,.300,.220,.340,.002,.078],[0,0,0,0,1,0],[0,0,0,0,0,1]
+  ];
+  const absProg=[
+    [.740,.115,.020,.055,.065,.005],[.165,.630,.075,.095,.023,.012],[.060,.180,.640,.055,.007,.058],[.165,.320,.145,.305,.005,.060],[0,0,0,0,1,0],[0,0,0,0,0,1]
+  ];
+  const ergTrad=[
+    ...absTrad.slice(0,4),[.045,.055,.005,.010,.880,.005],[.120,.480,.080,.020,0,.300]
+  ];
+  const ergProg=[
+    ...absProg.slice(0,4),[.060,.028,.002,.007,.900,.003],[.300,.400,.040,.020,0,.240]
+  ];
+  function mix(a,b,l){return a.map((row,i)=>row.map((v,j)=>v*(1-l)+b[i][j]*l))}
+  function stress(M,d){const X=M.map(row=>row.slice()); for(let i=0;i<3;i++){X[i][3]+=d;X[i][i]-=d}return X}
+  function solve(A,b){const m=A.map((r,i)=>[...r,b[i]]),n=b.length;for(let i=0;i<n;i++){let k=i;for(let j=i+1;j<n;j++)if(Math.abs(m[j][i])>Math.abs(m[k][i]))k=j;[m[i],m[k]]=[m[k],m[i]];const z=m[i][i];for(let j=i;j<=n;j++)m[i][j]/=z;for(let k2=0;k2<n;k2++)if(k2!==i){const f=m[k2][i];for(let j=i;j<=n;j++)m[k2][j]-=f*m[i][j]}}return m.map(r=>r[n])}
+  function absorption(P){const Q=P.slice(0,4).map(r=>r.slice(0,4)),R=P.slice(0,4).map(r=>r.slice(4,6));const M=Q.map((r,i)=>r.map((v,j)=>(i===j?1:0)-v));const b=solve(M,R.map(r=>r[0]));const t=solve(M,[1,1,1,1]);return {dpf:b[1],time:t[1]}}
+  function stationary(P){let pi=Array(6).fill(1/6);for(let k=0;k<5000;k++){const n=Array(6).fill(0);for(let i=0;i<6;i++)for(let j=0;j<6;j++)n[j]+=pi[i]*P[i][j];pi=n}return pi}
+  function updateMarkov(){
+    const lambda=+$('adoption').value,delta=+$('stress').value;
+    $('product').value=lambda===0?'trad':lambda===1?'prog':'mix';
+    $('adoptionOut').textContent=`${Math.round(lambda*100)} %`;$('stressOut').textContent=`${(delta*100).toFixed(0)} puntos porcentuales`;
+    let A=stress(mix(absTrad,absProg,lambda),delta), E=stress(mix(ergTrad,ergProg,lambda),delta);
+    const a=absorption(A), pi=stationary(E), stable=pi[0]+pi[4], idle=pi[2]+pi[5];
+    $('markovDpf').textContent=pct(a.dpf);$('markovTime').textContent=`${a.time.toFixed(1)} meses`;
+    $('markovDpfBar').style.width=`${a.dpf*100}%`;$('markovCloseBar').style.width=`${(1-a.dpf)*100}%`;
+    $('markovStable').textContent=pct(stable);$('markovIdle').textContent=pct(idle);
+    $('markovParams').textContent=`λ = ${lambda.toFixed(2)} · δ = ${delta.toFixed(2)} · inicio individual E2`;
+    const labels=['E1 Activo','E2 Esporádico','E3 Dormante','E4 Choque','A1 DPF','A2 Cierre'];
+    $('portfolioBars').innerHTML=pi.map((v,i)=>`<div style="display:grid;grid-template-columns:112px 1fr 52px;gap:9px;align-items:center;font-size:.82rem"><span>${labels[i]}</span><div style="height:12px;background:#edf1f6;border-radius:10px;overflow:hidden"><div style="height:100%;width:${v*100}%;background:${i===4?'var(--orange)':i===0?'var(--green)':i===2||i===5?'#9299a3':'var(--blue)'}"></div></div><strong style="text-align:right">${pct(v)}</strong></div>`).join('');
+  }
+  ['adoption','stress'].forEach(id=>$(id).addEventListener('input',updateMarkov));
+  $('product').addEventListener('change',e=>{ if(e.target.value!=='mix') $('adoption').value=e.target.value==='trad'?0:1; updateMarkov(); });
+  document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t===btn)));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===btn.getAttribute('aria-controls')));
+  }));
+  updateWalk();updateMarkov();
+  if(location.hash==='#markov') $('tab-markov').click();
+})();
+</script>
+</body>
+</html>
